@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Sugarcane Yield Portal</title>
+
+    <!-- Leaflet -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+    <!-- Chart -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- CSS -->
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<h2>Sugarcane Yield Portal</h2>
+
+<div id="controls">
+    <label><b>Year:</b></label>
+    <select id="yearSelect" onchange="updateMap()"></select>
+
+    <label><b>Mode:</b></label>
+    <select id="modeSelect" onchange="updateYearOptions(); updateMap();">
+        <option value="actual">Actual</option>
+        <option value="predicted">Predicted</option>
+    </select>
+</div>
+
+<div id="mainContainer">
+
+    <!-- MAP -->
+    <div id="map"></div>
+
+    <!-- 🔥 FLOATING INSIGHT BOX -->
+    <div id="insightBox">
+        <b>Insight</b>
+        <p id="insightText">Click a district to see interpretation.</p>
+    </div>
+
+    <!-- SIDE PANEL -->
+    <div id="sidepanel">
+
+        <div id="topContent">
+            <h3 id="districtTitle">Select a District</h3>
+
+            <table id="dataTable">
+                <tr><td><b>Yield</b></td><td id="yieldVal">-</td></tr>
+                <tr><td>NDVI Mean</td><td id="ndviMean">-</td></tr>
+                <tr><td>NDVI Max</td><td id="ndviMax">-</td></tr>
+                <tr><td>NDWI</td><td id="ndwi">-</td></tr>
+                <tr><td>Rainfall</td><td id="rainfall">-</td></tr>
+                <tr><td>Tmax</td><td id="tmax">-</td></tr>
+                <tr><td>Tmin</td><td id="tmin">-</td></tr>
+            </table>
+        </div>
+
+        <div id="chartContainer">
+            <h3>Yield Trend</h3>
+            <canvas id="chart"></canvas>
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+
+var map = L.map('map').setView([17.2, 74.3], 8);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+var geoLayer, geoData, yearData, predictionData, legend, chart;
+
+// LOAD DATA
+Promise.all([
+    fetch('districts.geojson').then(res => res.json()),
+    fetch('data.json').then(res => res.json()),
+    fetch('prediction.json').then(res => res.json())
+]).then(([geojson, data, prediction]) => {
+
+    geoData = geojson;
+    yearData = data;
+    predictionData = prediction.data;
+
+    updateYearOptions();
+    updateMap();
+});
+
+// YEAR OPTIONS
+function updateYearOptions() {
+    var mode = document.getElementById("modeSelect").value;
+    var select = document.getElementById("yearSelect");
+    select.innerHTML = "";
+
+    var dataset = (mode === "predicted") ? predictionData : yearData;
+
+    Object.keys(dataset).forEach(y => {
+        var opt = document.createElement("option");
+        opt.value = y;
+        opt.text = y;
+        select.appendChild(opt);
+    });
+}
+
+// UPDATE MAP
+function updateMap() {
+
+    var year = document.getElementById("yearSelect").value;
+    var mode = document.getElementById("modeSelect").value;
+
+    var dataset = (mode === "predicted") ? predictionData : yearData;
+
+    if (geoLayer) map.removeLayer(geoLayer);
+
+    geoLayer = L.geoJson(geoData, {
+
+        style: function(feature) {
+            var district = feature.properties.District.trim();
+            var value = dataset[year]?.[district]?.Yield || 0;
+
+            return {
+                fillColor: getColor(value),
+                weight: 2,
+                color: '#333',
+                fillOpacity: 0.8
+            };
+        },
+
+        onEachFeature: function(feature, layer) {
+            var district = feature.properties.District.trim();
+
+            layer.on('click', function() {
+                updatePanel(district);
+            });
+        }
+
+    }).addTo(map);
+
+    updateLegend(year);
+}
+
+// UPDATE PANEL
+function updatePanel(district) {
+
+    var year = document.getElementById("yearSelect").value;
+    var mode = document.getElementById("modeSelect").value;
+
+    var dataset = (mode === "predicted") ? predictionData : yearData;
+    var d = dataset[year]?.[district];
+
+    if (!d) return;
+
+    document.getElementById("districtTitle").innerText = district + " (" + year + ")";
+
+    document.getElementById("yieldVal").innerText = d.Yield;
+    document.getElementById("ndviMean").innerText = d["NDVI mean"];
+    document.getElementById("ndviMax").innerText = d["NDVI max"];
+    document.getElementById("ndwi").innerText = d.NDWI;
+    document.getElementById("rainfall").innerText = d.Rainfall;
+    document.getElementById("tmax").innerText = d.Tmax;
+    document.getElementById("tmin").innerText = d.Tmin;
+
+    loadChart(district);
+}
+
+// GRAPH + INSIGHT
+function loadChart(district) {
+
+    var mode = document.getElementById("modeSelect").value;
+    var dataset = (mode === "predicted") ? predictionData : yearData;
+
+    if (chart) chart.destroy();
+
+    var years = Object.keys(dataset);
+    var values = years.map(y => dataset[y][district]?.Yield || null);
+
+    chart = new Chart(document.getElementById("chart"), {
+        type: 'line',
+        data: {
+            labels: years,
+            datasets: [{
+                label: mode === "actual" ? "Actual Yield" : "Predicted Yield",
+                data: values,
+                borderColor: mode === "actual" ? "#1f77b4" : "#e63946",
+                borderDash: mode === "predicted" ? [6,6] : [],
+                borderWidth: 3,
+                tension: 0.3
+            }]
+        }
+    });
+
+    // 🔥 INSIGHT UPDATE
+    let latestYear = years[years.length - 1];
+    let d = dataset[latestYear][district];
+
+    let insight = generateInsight(values, d?.Rainfall, d?.["NDVI mean"]);
+    document.getElementById("insightText").innerText = insight;
+}
+
+// INSIGHT LOGIC
+function generateInsight(values, rainfall, ndvi) {
+
+    let trend = values[values.length - 1] - values[0];
+    let avg = values.reduce((a,b)=>a+b,0)/values.length;
+
+    let text = "";
+
+    text += trend > 5 ? "Yield is increasing steadily over time. " :
+            trend < -5 ? "Yield is declining across years. " :
+                         "Yield is relatively stable. ";
+
+    text += avg > 105 ? "Overall productivity is high. " :
+            avg < 95 ? "Yield levels are relatively low. " :
+                       "Yield is moderate. ";
+
+    text += rainfall > 800 ? "High rainfall supports crop growth. " :
+            rainfall < 500 ? "Low rainfall may limit productivity. " :
+                             "Rainfall is within normal range. ";
+
+    text += ndvi > 0.3 ? "Vegetation health is strong. " :
+                         "Vegetation condition is moderate. ";
+
+    text += "Overall yield is influenced by climate and vegetation conditions.";
+
+    return text;
+}
+
+// COLOR + LEGEND unchanged
+function getColor(val) {
+    return val > 108 ? '#00441b' :
+           val > 104 ? '#1b7837' :
+           val > 100 ? '#5aae61' :
+           val > 95  ? '#a6dba0' :
+                        '#c7e9c0';
+}
+
+function updateLegend(year) {
+    if (legend) map.removeControl(legend);
+
+    legend = L.control({position: 'bottomright'});
+
+    legend.onAdd = function () {
+        var div = L.DomUtil.create('div', 'info legend');
+
+        div.innerHTML += "<h4>Yield (" + year + ")</h4>";
+        div.innerHTML += '<i style="background:#00441b"></i> >108<br>';
+        div.innerHTML += '<i style="background:#1b7837"></i> 104–108<br>';
+        div.innerHTML += '<i style="background:#5aae61"></i> 100–104<br>';
+        div.innerHTML += '<i style="background:#a6dba0"></i> 95–100<br>';
+        div.innerHTML += '<i style="background:#c7e9c0"></i> <95<br>';
+
+        return div;
+    };
+
+    legend.addTo(map);
+}
+
+</script>
+
+</body>
+</html>

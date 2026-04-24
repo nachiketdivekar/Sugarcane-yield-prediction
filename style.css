@@ -1,0 +1,189 @@
+/* -----------------------------
+   GLOBAL (FIXED LAYOUT BASE)
+----------------------------- */
+body {
+    font-family: 'Segoe UI', sans-serif;
+    margin: 0;
+    background: #f5f7fa;
+
+    display: flex;              /* 🔥 KEY FIX */
+    flex-direction: column;     /* 🔥 STACK HEADER + CONTENT */
+    height: 100vh;              /* 🔥 FULL SCREEN */
+}
+
+h2 {
+    margin: 10px;
+    color: #2c3e50;
+    text-align: center;
+}
+
+/* -----------------------------
+   TOP CONTROLS BAR
+----------------------------- */
+#controls {
+    padding: 10px 15px;
+    background: white;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+
+    display: flex;
+    gap: 15px;
+    align-items: center;
+}
+
+/* -----------------------------
+   DROPDOWN STYLING
+----------------------------- */
+select {
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+    font-size: 14px;
+    cursor: pointer;
+    background: #fff;
+}
+
+/* -----------------------------
+   MAIN LAYOUT (NO HEIGHT CALC)
+----------------------------- */
+#mainContainer {
+    flex: 1;                  /* 🔥 AUTO TAKES REMAINING SPACE */
+    display: flex;
+    overflow: hidden;
+}
+
+/* -----------------------------
+   MAP (70%)
+----------------------------- */
+#map {
+    width: 70%;
+    height: 100%;
+    border-right: 1px solid #ddd;
+}
+
+/* -----------------------------
+   SIDE PANEL (30%)
+----------------------------- */
+#sidepanel {
+    width: 30%;
+    background: white;
+    padding: 20px;
+    border-left: 1px solid #eee;
+
+    display: flex;
+    flex-direction: column;
+
+    overflow: hidden;   /* 🔥 NO SCROLL EVER */
+}
+
+/* -----------------------------
+   TOP CONTENT (TABLE AREA)
+----------------------------- */
+#topContent {
+    flex: 1;
+    overflow: hidden;
+}
+
+/* -----------------------------
+   PANEL HEADINGS
+----------------------------- */
+#sidepanel h3 {
+    margin-top: 10px;
+    margin-bottom: 10px;
+    color: #34495e;
+    border-bottom: 1px solid #eee;
+    padding-bottom: 5px;
+}
+
+/* -----------------------------
+   TABLE STYLING
+----------------------------- */
+#dataTable {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+#dataTable td {
+    padding: 8px;
+    border-bottom: 1px solid #eee;
+}
+
+#dataTable td:first-child {
+    color: #555;
+}
+
+#dataTable td:last-child {
+    text-align: right;
+    font-weight: 500;
+    color: #2c3e50;
+}
+
+/* -----------------------------
+   TABLE HOVER EFFECT
+----------------------------- */
+#dataTable tr:hover {
+    background: #f9f9f9;
+}
+
+/* -----------------------------
+   CHART CONTAINER (FIXED)
+----------------------------- */
+#chartContainer {
+    flex: 0 0 250px;   /* 🔥 ALWAYS VISIBLE */
+}
+
+/* -----------------------------
+   CHART
+----------------------------- */
+canvas {
+    width: 100% !important;
+    height: 200px !important;
+}
+
+/* -----------------------------
+   LEGEND
+----------------------------- */
+.info.legend {
+    background: white;
+    padding: 10px;
+    border-radius: 10px;
+    line-height: 18px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    font-size: 13px;
+}
+
+.info.legend i {
+    width: 18px;
+    height: 18px;
+    display: inline-block;
+    margin-right: 8px;
+    opacity: 0.9;
+}
+
+/* 🔥 FLOATING INSIGHT BOX */
+#map {
+    position: relative;
+}
+
+#insightBox {
+    position: absolute;
+    bottom: 20px;
+    left: 20px;
+    width: 300px;
+
+    background: rgba(255,255,255,0.95);
+    padding: 12px 14px;
+    border-radius: 12px;
+
+    box-shadow: 0 6px 18px rgba(0,0,0,0.2);
+    font-size: 13px;
+    line-height: 1.5;
+
+    z-index: 1000;
+}
+
+#insightBox b {
+    display: block;
+    margin-bottom: 6px;
+    color: #2c3e50;
+}
